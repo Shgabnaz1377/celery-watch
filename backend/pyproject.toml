@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "celery-watch"
+version = "0.1.0"
+description = "A lightweight live monitor for Celery clusters: workers, queues, task rates and alerts."
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "Shabnaz Ghaffari" }]
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+    "celery[redis]>=5.3",
+    "redis>=5.0",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+
+[project.scripts]
+celery-watch = "celery_watch.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["celery_watch*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

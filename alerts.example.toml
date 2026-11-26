@@ -1,0 +1,44 @@
+# celery-watch alert rules. Point CW_ALERTS_FILE at a copy of this file.
+#
+# Every rule has a state machine: ok -> pending -> firing -> (resolving) -> ok.
+#   for_seconds        the condition must hold this long before the alert fires
+#   clear_for_seconds  once firing, the condition must stay clear this long to resolve
+# A webhook receives one POST when a rule fires and one when it resolves.
+
+[webhook]
+# Overridden by CW_WEBHOOK_URL when that is set.
+# url = "https://hooks.example.com/celery-watch"
+
+[[rule]]
+name = "default queue backlog"
+kind = "queue_length"
+queue = "celery"
+threshold = 50            # messages waiting
+for_seconds = 30
+clear_for_seconds = 15
+severity = "warning"
+
+[[rule]]
+name = "reports queue backlog"
+kind = "queue_length"
+queue = "reports"
+threshold = 20
+for_seconds = 60
+severity = "info"
+
+[[rule]]
+name = "high failure rate"
+kind = "failure_rate"
+threshold = 15            # percent of finished tasks
+window_seconds = 120      # measured over the last 2 minutes
+min_samples = 20          # ignore quiet periods
+for_seconds = 30
+severity = "critical"
+
+[[rule]]
+name = "reports worker missing"
+kind = "worker_missing"
+worker = "*-b@*"          # fnmatch pattern on the worker hostname
+min_count = 1
+for_seconds = 10
+severity = "critical"
