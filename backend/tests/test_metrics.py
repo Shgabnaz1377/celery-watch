@@ -54,6 +54,17 @@ class TestTaskMetrics:
         assert s["runtime"]["count"] == 8
         assert s["runtime"]["p50"] == pytest.approx(4.5)
 
+    def test_throughput_uses_observed_time_while_window_is_not_full(self):
+        m = TaskMetrics(retention_seconds=600)
+        for i in range(30):
+            m.record(100 + i, "a", "succeeded", 0.1)
+        # Collecting for 60s of a 300s window: 30 tasks -> 30/min, not 6/min.
+        s = m.summary(now=160, window_seconds=300, observed_seconds=60)
+        assert s["throughput_per_min"] == pytest.approx(30.0)
+        assert m.summary(now=160, window_seconds=300)["throughput_per_min"] == pytest.approx(6.0)
+        grouped = m.by_task(now=160, window_seconds=300, observed_seconds=60)
+        assert grouped["a"]["throughput_per_min"] == pytest.approx(30.0)
+
     def test_window_excludes_old_outcomes(self):
         m = TaskMetrics(retention_seconds=600)
         m.record(100, "a", "failed")

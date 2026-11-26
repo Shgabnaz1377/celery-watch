@@ -100,7 +100,18 @@ class TaskMetrics:
                 counts[outcome.kind] += 1
         return counts
 
-    def summary(self, now: float, window_seconds: float, name: str | None = None) -> dict:
+    def summary(
+        self,
+        now: float,
+        window_seconds: float,
+        name: str | None = None,
+        observed_seconds: float | None = None,
+    ) -> dict:
+        """Counts, rates and runtime percentiles for outcomes in ``(now - window, now]``.
+
+        ``observed_seconds`` is how long data has actually been collected; while it is
+        shorter than the window, throughput is divided by it instead of the full window.
+        """
         counts = dict.fromkeys(OUTCOMES, 0)
         runtimes: list[float] = []
         for outcome in self._window(now, window_seconds):
@@ -109,9 +120,11 @@ class TaskMetrics:
             counts[outcome.kind] += 1
             if outcome.kind == "succeeded" and outcome.runtime is not None:
                 runtimes.append(outcome.runtime)
-        return _summarise(counts, runtimes, window_seconds)
+        return _summarise(counts, runtimes, window_seconds, observed_seconds)
 
-    def by_task(self, now: float, window_seconds: float) -> dict[str, dict]:
+    def by_task(
+        self, now: float, window_seconds: float, observed_seconds: float | None = None
+    ) -> dict[str, dict]:
         grouped: dict[str, tuple[dict[str, int], list[float]]] = {}
         for outcome in self._window(now, window_seconds):
             counts, runtimes = grouped.setdefault(outcome.name, (dict.fromkeys(OUTCOMES, 0), []))
@@ -119,12 +132,18 @@ class TaskMetrics:
             if outcome.kind == "succeeded" and outcome.runtime is not None:
                 runtimes.append(outcome.runtime)
         return {
-            name: _summarise(counts, runtimes, window_seconds)
+            name: _summarise(counts, runtimes, window_seconds, observed_seconds)
             for name, (counts, runtimes) in sorted(grouped.items())
         }
 
 
-def _summarise(counts: Mapping[str, int], runtimes: Sequence[float], window: float) -> dict:
+def _summarise(
+    counts: Mapping[str, int],
+    runtimes: Sequence[float],
+    window: float,
+    observed: float | None = None,
+) -> dict:
+    span = max(1.0, min(window, observed)) if observed is not None else window
     finished = counts["succeeded"] + counts["failed"]
     attempts = finished + counts["retried"]
     return {
@@ -135,7 +154,7 @@ def _summarise(counts: Mapping[str, int], runtimes: Sequence[float], window: flo
         "finished": finished,
         "failure_rate": counts["failed"] / finished if finished else None,
         "retry_rate": counts["retried"] / attempts if attempts else None,
-        "throughput_per_min": finished * 60.0 / window,
+        "throughput_per_min": finished * 60.0 / span,
         "runtime": runtime_stats(runtimes),
     }
 

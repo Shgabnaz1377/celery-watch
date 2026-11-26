@@ -217,8 +217,10 @@ class Monitor:
         with self._lock:
             now = self.clock()
             return {
-                "overall": self.metrics.summary(now, window),
-                "by_task": self.metrics.by_task(now, window),
+                "overall": self.metrics.summary(
+                    now, window, observed_seconds=now - self.started_at
+                ),
+                "by_task": self.metrics.by_task(now, window, now - self.started_at),
             }
 
     def failures(self, limit: int = 50) -> list[dict]:
@@ -267,8 +269,12 @@ class Monitor:
                 "ts": now,
                 "workers": [w.to_dict() for _, w in sorted(self.state.workers.items())],
                 "queues": {q: latest.get(q, 0) for q in self.settings.queues} | latest,
-                "metrics": self.metrics.summary(now, self.settings.window_seconds),
-                "by_task": self.metrics.by_task(now, self.settings.window_seconds),
+                "metrics": self.metrics.summary(
+                    now, self.settings.window_seconds, observed_seconds=now - self.started_at
+                ),
+                "by_task": self.metrics.by_task(
+                    now, self.settings.window_seconds, now - self.started_at
+                ),
                 "failures": [t.to_dict() for t in self.state.failures(25)],
                 "task_states": self.state.state_counts(),
                 "alerts": self.alerts.status(),

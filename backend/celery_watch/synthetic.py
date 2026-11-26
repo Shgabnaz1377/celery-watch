@@ -281,7 +281,7 @@ class SyntheticCluster:
 
     def _next_job(self, worker: _Worker) -> _Job | None:
         # Each worker throttles itself a little so bursts really do pile up in the queue.
-        if self._rng.random() < 0.35:
+        if self._rng.random() < 0.2:
             return None
         for queue in worker.queues:
             if self._backlog[queue]:
