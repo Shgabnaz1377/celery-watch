@@ -1,0 +1,69 @@
+name: celery-watch
+
+x-demo-env: &demo-env
+  DEMO_BROKER_URL: redis://redis:6379/0
+
+services:
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  worker-a:
+    build: ./demo
+    command: celery -A tasks worker -E -n worker-a@%h -Q celery --concurrency=3 --loglevel=INFO
+    environment: *demo-env
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  worker-b:
+    build: ./demo
+    command: celery -A tasks worker -E -n worker-b@%h -Q celery,reports --concurrency=2 --loglevel=INFO
+    environment: *demo-env
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  producer:
+    build: ./demo
+    command: python producer.py
+    environment:
+      <<: *demo-env
+      DEMO_RATE: ${DEMO_RATE:-4}
+      DEMO_BURST_EVERY: ${DEMO_BURST_EVERY:-150}
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  monitor:
+    build: ./backend
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      CW_BROKER_URL: redis://redis:6379/0
+      CW_QUEUES: celery,reports
+      CW_ALERTS_FILE: /config/alerts.toml
+      CW_SQLITE_PATH: /data/history.db
+    volumes:
+      - ./alerts.example.toml:/config/alerts.toml:ro
+      - monitor-data:/data
+    ports:
+      - "8000:8000"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - monitor
+
+volumes:
+  monitor-data:
